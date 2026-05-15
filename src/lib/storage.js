@@ -1,33 +1,29 @@
 /**
  * Persistence layer for CyberNote.
  *
- * Everything is stored in the browser's localStorage as JSON. This keeps the
- * app fully offline-capable and lets the exact same code run unchanged
+ * Everything is stored in the browser's localStorage as JSON. This keeps
+ * the app fully offline-capable and lets the exact same code run unchanged
  * inside Electron (Electron exposes the same localStorage API).
  *
- * Shape of the data:
- *   notes:    Array<Note>
- *   folders:  Array<Folder>
+ * Data model — three levels:
  *
- * Each Note:
- *   {
- *     id: string,             // unique, generated with crypto.randomUUID
- *     title: string,
- *     body: string,
- *     tags: string[],
- *     folderId: string | null,
- *     locked: boolean,        // when true, body is the encoded ciphertext
- *     passwordHash: string?,  // sha-256 of the password, only when locked
- *     createdAt: number,      // Date.now()
- *     updatedAt: number,
+ *   Folder  →  File  →  Note
+ *
+ *   Folder: { id, name }
+ *   File:   { id, folderId, name }
+ *   Note:   {
+ *     id, fileId, title, body, tags,
+ *     locked, passwordHash,
+ *     createdAt, updatedAt,
  *   }
  *
- * Each Folder:
- *   { id: string, name: string }
+ * A note can have `fileId === null`, which means "not inside any file yet"
+ * (these still show up in the All / Current / Locked smart views).
  */
 
 const NOTES_KEY = 'cybernote.notes';
 const FOLDERS_KEY = 'cybernote.folders';
+const FILES_KEY = 'cybernote.files';
 
 function readJSON(key, fallback) {
   try {
@@ -48,7 +44,6 @@ function writeJSON(key, value) {
 export function loadNotes() {
   return readJSON(NOTES_KEY, []);
 }
-
 export function saveNotes(notes) {
   writeJSON(NOTES_KEY, notes);
 }
@@ -56,23 +51,29 @@ export function saveNotes(notes) {
 export function loadFolders() {
   return readJSON(FOLDERS_KEY, []);
 }
-
 export function saveFolders(folders) {
   writeJSON(FOLDERS_KEY, folders);
+}
+
+export function loadFiles() {
+  return readJSON(FILES_KEY, []);
+}
+export function saveFiles(files) {
+  writeJSON(FILES_KEY, files);
 }
 
 /**
  * Build a fresh, empty note. Centralised here so every caller agrees on
  * the default shape — no surprise undefined fields.
  */
-export function createBlankNote({ folderId = null } = {}) {
+export function createBlankNote({ fileId = null } = {}) {
   const now = Date.now();
   return {
     id: crypto.randomUUID(),
     title: 'Untitled note',
     body: '',
     tags: [],
-    folderId,
+    fileId,
     locked: false,
     passwordHash: null,
     createdAt: now,
@@ -84,5 +85,13 @@ export function createFolder(name) {
   return {
     id: crypto.randomUUID(),
     name: name.trim() || 'New folder',
+  };
+}
+
+export function createFile(folderId, name) {
+  return {
+    id: crypto.randomUUID(),
+    folderId,
+    name: name.trim() || 'New file',
   };
 }

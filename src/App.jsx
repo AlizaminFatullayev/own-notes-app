@@ -7,29 +7,35 @@ import { ContextMenu } from './components/ContextMenu.jsx';
 import { useNotes } from './hooks/useNotes.js';
 
 /**
- * Top-level component. Holds the bits of UI state that don't belong in
- * persistence (the current view, the search term, which note is open,
- * which note has its context menu open) and delegates everything else to
- * specialised components.
+ * Top-level component.
+ *
+ * Holds UI-only state that doesn't belong in storage:
+ *   - which view is selected in the sidebar
+ *   - the search term
+ *   - which note is currently open in the editor
+ *   - the position of the note-card right-click menu (if any)
+ *
+ * Everything persistent lives in useNotes.
  */
 export default function App() {
   const {
     notes,
     folders,
+    files,
     addNote,
     updateNote,
     deleteNote,
     addFolder,
     renameFolder,
     deleteFolder,
+    addFile,
+    renameFile,
+    deleteFile,
   } = useNotes();
 
   const [view, setView] = useState('current');
   const [searchTerm, setSearchTerm] = useState('');
   const [openNoteId, setOpenNoteId] = useState(null);
-
-  // Right-click menu for note cards. Stored at the top level so a menu
-  // opened on one card stays open even if the underlying list re-renders.
   const [noteMenu, setNoteMenu] = useState(null);
 
   const visibleNotes = useMemo(
@@ -38,19 +44,19 @@ export default function App() {
   );
 
   const openNote = openNoteId ? notes.find((note) => note.id === openNoteId) : null;
-  const heading = getHeadingForView(view, folders);
+  const heading = getHeadingForView(view, folders, files);
 
-  // If a folder is the active view, drop new notes straight into it. The
-  // top-bar "NEW NOTE" button and the in-grid empty-state both use this.
+  // If a file is the active view, drop new notes straight into it. Otherwise
+  // the note starts unattached and shows in the smart views only.
   function handleCreateNote() {
-    const targetFolderId = folders.some((folder) => folder.id === view) ? view : null;
-    const id = addNote(targetFolderId);
+    const targetFileId = files.some((file) => file.id === view) ? view : null;
+    const id = addNote(targetFileId);
     setOpenNoteId(id);
   }
 
-  function handleCreateNoteInFolder(folderId) {
-    setView(folderId);
-    const id = addNote(folderId);
+  function handleCreateNoteInFile(fileId) {
+    setView(fileId);
+    const id = addNote(fileId);
     setOpenNoteId(id);
   }
 
@@ -58,7 +64,7 @@ export default function App() {
     setNoteMenu({ x: event.clientX, y: event.clientY, note });
   }
 
-  function renameNote(note) {
+  function renameNoteTitle(note) {
     const next = window.prompt('Rename note', note.title);
     if (next && next.trim() && next.trim() !== note.title) {
       updateNote(note.id, { title: next.trim() });
@@ -77,11 +83,15 @@ export default function App() {
       <Sidebar
         view={view}
         folders={folders}
+        files={files}
         onSelectView={setView}
         onCreateFolder={addFolder}
         onRenameFolder={renameFolder}
         onDeleteFolder={deleteFolder}
-        onCreateNoteInFolder={handleCreateNoteInFolder}
+        onCreateFileInFolder={addFile}
+        onRenameFile={renameFile}
+        onDeleteFile={deleteFile}
+        onCreateNoteInFile={handleCreateNoteInFile}
       />
 
       <main className="flex-1 ml-0 md:ml-sidebar-width flex flex-col h-screen overflow-hidden">
@@ -132,7 +142,7 @@ export default function App() {
             {
               label: 'Rename note',
               icon: 'edit',
-              onClick: () => renameNote(noteMenu.note),
+              onClick: () => renameNoteTitle(noteMenu.note),
             },
             {
               label: 'Delete note',
@@ -152,11 +162,12 @@ export default function App() {
  *
  * Views:
  *   "all"      -> every note
- *   "current"  -> non-locked notes, sorted by most recently updated
+ *   "current"  -> non-locked notes
  *   "locked"   -> only locked notes
- *   <folderId> -> only notes in that folder
+ *   <fileId>   -> only notes inside that file
  *
- * The search term filters whichever subset the view produced.
+ * The search term filters whichever subset the view produced. Results are
+ * sorted most-recently-updated first.
  */
 function filterNotes(notes, view, searchTerm) {
   let result;
@@ -167,7 +178,9 @@ function filterNotes(notes, view, searchTerm) {
   } else if (view === 'locked') {
     result = notes.filter((note) => note.locked);
   } else {
-    result = notes.filter((note) => note.folderId === view);
+    // The view is a fileId (or stale id pointing at a deleted file —
+    // in which case .filter just returns []).
+    result = notes.filter((note) => note.fileId === view);
   }
 
   if (searchTerm.trim()) {
@@ -185,7 +198,7 @@ function filterNotes(notes, view, searchTerm) {
   return [...result].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-function getHeadingForView(view, folders) {
+function getHeadingForView(view, folders, files) {
   if (view === 'all') {
     return { title: 'All Notes', subtitle: 'Every databank, encrypted or not.' };
   }
@@ -201,9 +214,13 @@ function getHeadingForView(view, folders) {
       subtitle: 'Protected by your password.',
     };
   }
-  const folder = folders.find((f) => f.id === view);
+  const file = files.find((f) => f.id === view);
+  if (!file) {
+    return { title: 'Nothing selected', subtitle: 'Pick a file from the sidebar.' };
+  }
+  const folder = folders.find((f) => f.id === file.folderId);
   return {
-    title: folder ? folder.name : 'Folder',
-    subtitle: 'Notes inside this folder.',
+    title: file.name,
+    subtitle: folder ? `In ${folder.name}` : 'Notes in this file.',
   };
 }

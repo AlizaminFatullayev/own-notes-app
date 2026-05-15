@@ -3,38 +3,73 @@ import { Icon } from './Icon.jsx';
 import { ContextMenu } from './ContextMenu.jsx';
 
 /**
- * Left navigation. Renders the three main views (All / Current / Locked)
- * and the user's folders. Selecting a view or folder calls onSelectView.
+ * Left navigation — a tree of folders, with files nested inside each
+ * folder. Files are the leaves you actually open; they hold the notes.
  *
- * Views map directly to the segmented filter shown in the design:
- *   - "all":    show every unlocked note
- *   - "current": notes the user has touched recently (the default)
- *   - "locked": only notes flagged as locked
- *   - folderId: any string that matches a folder's id
+ * Smart views (always at the top):
+ *   - "all":     every note
+ *   - "current": non-locked notes
+ *   - "locked":  only locked notes
  *
- * Right-clicking a folder opens a context menu with the usual actions:
- * create a new note inside it, rename it, or delete it.
+ * Beyond those, the active view is a fileId. Clicking a folder name
+ * toggles its expand/collapse — folders themselves aren't selectable as
+ * views, they're just containers.
+ *
+ * Right-click anywhere in the tree:
+ *   - on a folder → New file · Rename · Delete
+ *   - on a file   → New note · Rename · Delete
  */
 export function Sidebar({
   view,
   folders,
+  files,
   onSelectView,
   onCreateFolder,
   onRenameFolder,
   onDeleteFolder,
-  onCreateNoteInFolder,
+  onCreateFileInFolder,
+  onRenameFile,
+  onDeleteFile,
+  onCreateNoteInFile,
 }) {
-  // { x, y, folder } when the folder context menu is open, otherwise null.
   const [folderMenu, setFolderMenu] = useState(null);
+  const [fileMenu, setFileMenu] = useState(null);
+
+  // Folder IDs whose children are currently hidden. Default state is
+  // "everything expanded" — collapsing is opt-in by clicking the folder.
+  const [collapsedFolders, setCollapsedFolders] = useState(() => new Set());
+
+  function toggleFolder(folderId) {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(folderId)) next.delete(folderId);
+      else next.add(folderId);
+      return next;
+    });
+  }
 
   function handleCreateFolder() {
     const name = window.prompt('Folder name');
     if (name && name.trim()) onCreateFolder(name.trim());
   }
 
+  // --- Folder context menu actions -----------------------------------------
   function openFolderMenu(event, folder) {
     event.preventDefault();
     setFolderMenu({ x: event.clientX, y: event.clientY, folder });
+  }
+
+  function createFileInFolder(folder) {
+    const name = window.prompt(`New file in "${folder.name}"`);
+    if (name && name.trim()) {
+      onCreateFileInFolder(folder.id, name.trim());
+      // Make sure the folder is open so the user sees what they just made.
+      setCollapsedFolders((prev) => {
+        const next = new Set(prev);
+        next.delete(folder.id);
+        return next;
+      });
+    }
   }
 
   function renameFolder(folder) {
@@ -46,9 +81,29 @@ export function Sidebar({
 
   function deleteFolder(folder) {
     const confirmed = window.confirm(
-      `Delete folder "${folder.name}"? Notes inside will move to All Notes.`,
+      `Delete folder "${folder.name}" and everything inside it?`,
     );
     if (confirmed) onDeleteFolder(folder.id);
+  }
+
+  // --- File context menu actions -------------------------------------------
+  function openFileMenu(event, file) {
+    event.preventDefault();
+    setFileMenu({ x: event.clientX, y: event.clientY, file });
+  }
+
+  function renameFile(file) {
+    const next = window.prompt('Rename file', file.name);
+    if (next && next.trim() && next.trim() !== file.name) {
+      onRenameFile(file.id, next.trim());
+    }
+  }
+
+  function deleteFile(file) {
+    const confirmed = window.confirm(
+      `Delete file "${file.name}" and its notes?`,
+    );
+    if (confirmed) onDeleteFile(file.id);
   }
 
   return (
@@ -62,12 +117,12 @@ export function Sidebar({
             cyber
           </h1>
           <p className="font-label-sm text-label-sm text-on-surface-variant opacity-70">
-
+            Encrypted Session
           </p>
         </div>
       </div>
 
-      <div className="px-6 mb-8">
+      <div className="px-6 mb-6">
         <button
           type="button"
           onClick={handleCreateFolder}
@@ -79,20 +134,20 @@ export function Sidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-4">
-        <ul className="space-y-2 mb-8">
-          <SidebarItem
-            icon="add_box"
+        <ul className="space-y-1 mb-6">
+          <SmartViewItem
+            icon="inbox"
             label="All Notes"
             active={view === 'all'}
             onClick={() => onSelectView('all')}
           />
-          <SidebarItem
-            icon="description"
+          <SmartViewItem
+            icon="bolt"
             label="Current Notes"
             active={view === 'current'}
             onClick={() => onSelectView('current')}
           />
-          <SidebarItem
+          <SmartViewItem
             icon="lock"
             label="Locked Notes"
             active={view === 'locked'}
@@ -100,42 +155,60 @@ export function Sidebar({
           />
         </ul>
 
-        {folders.length > 0 && (
-          <div className="mb-4">
-            <div className="flex items-center gap-2 px-4 py-2 font-label-lg text-label-lg text-on-surface-variant opacity-70">
-              <Icon name="folder_open" className="text-sm" />
-              FOLDERS
-            </div>
-            <ul className="pl-6 space-y-1 mt-2">
-              {folders.map((folder) => (
-                <li key={folder.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectView(folder.id)}
-                    onContextMenu={(event) => openFolderMenu(event, folder)}
-                    className={`w-full text-left flex items-center gap-2 py-2 px-2 rounded font-label-sm text-label-sm transition-colors ${
-                      view === folder.id
-                        ? 'text-primary-fixed-dim bg-primary/10'
-                        : 'text-on-surface-variant opacity-70 hover:text-primary-fixed'
-                    }`}
-                  >
-                    <Icon name="folder" className="text-xs" />
-                    {folder.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="px-4 mt-3 font-label-sm text-label-sm text-on-surface-variant opacity-40">
-              Tip: right-click a folder for options.
-            </p>
+        <div className="border-t border-outline-variant/20 pt-4">
+          <div className="flex items-center gap-2 px-2 pb-2 font-label-sm text-label-sm text-on-surface-variant opacity-60 tracking-widest">
+            <Icon name="folder_open" className="text-sm" />
+            WORKSPACE
           </div>
-        )}
+
+          {folders.length === 0 ? (
+            <p className="px-2 py-3 font-body-md text-body-md text-on-surface-variant opacity-50">
+              No folders yet. Hit CREATE FOLDER to start.
+            </p>
+          ) : (
+            <ul className="space-y-1">
+              {folders.map((folder) => {
+                const folderFiles = files.filter((file) => file.folderId === folder.id);
+                const collapsed = collapsedFolders.has(folder.id);
+                return (
+                  <li key={folder.id}>
+                    <FolderRow
+                      folder={folder}
+                      collapsed={collapsed}
+                      onToggle={() => toggleFolder(folder.id)}
+                      onContextMenu={(event) => openFolderMenu(event, folder)}
+                    />
+                    {!collapsed && (
+                      <ul className="mt-1 mb-2 space-y-0.5 border-l border-outline-variant/30 ml-4 pl-2">
+                        {folderFiles.map((file) => (
+                          <li key={file.id}>
+                            <FileRow
+                              file={file}
+                              active={view === file.id}
+                              onSelect={() => onSelectView(file.id)}
+                              onContextMenu={(event) => openFileMenu(event, file)}
+                            />
+                          </li>
+                        ))}
+                        {folderFiles.length === 0 && (
+                          <li className="px-3 py-1 font-label-sm text-label-sm text-on-surface-variant opacity-40">
+                            Right-click for new file
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
 
-      <div className="px-4 mt-auto">
-        <ul className="space-y-2">
-          <SidebarItem icon="settings" label="Settings" disabled />
-          <SidebarItem icon="verified_user" label="Security" disabled />
+      <div className="px-4 mt-4 border-t border-outline-variant/20 pt-4">
+        <ul className="space-y-1">
+          <SmartViewItem icon="settings" label="Settings" disabled />
+          <SmartViewItem icon="verified_user" label="Security" disabled />
         </ul>
       </div>
 
@@ -145,9 +218,9 @@ export function Sidebar({
           onClose={() => setFolderMenu(null)}
           items={[
             {
-              label: 'New note in folder',
-              icon: 'add',
-              onClick: () => onCreateNoteInFolder(folderMenu.folder.id),
+              label: 'New file in folder',
+              icon: 'note_add',
+              onClick: () => createFileInFolder(folderMenu.folder),
             },
             {
               label: 'Rename folder',
@@ -163,14 +236,42 @@ export function Sidebar({
           ]}
         />
       )}
+
+      {fileMenu && (
+        <ContextMenu
+          position={{ x: fileMenu.x, y: fileMenu.y }}
+          onClose={() => setFileMenu(null)}
+          items={[
+            {
+              label: 'New note in file',
+              icon: 'add',
+              onClick: () => onCreateNoteInFile(fileMenu.file.id),
+            },
+            {
+              label: 'Rename file',
+              icon: 'edit',
+              onClick: () => renameFile(fileMenu.file),
+            },
+            {
+              label: 'Delete file',
+              icon: 'delete',
+              danger: true,
+              onClick: () => deleteFile(fileMenu.file),
+            },
+          ]}
+        />
+      )}
     </nav>
   );
 }
 
-function SidebarItem({ icon, label, active = false, disabled = false, onClick }) {
-  const baseClasses =
-    'w-full text-left flex items-center gap-3 px-4 py-3 font-label-lg text-label-lg rounded transition-colors relative';
+/* ---------------------------------------------------------------------------
+   Sidebar row components.
+   Pulled out so the main render reads top-to-bottom without nested ternaries
+   for active vs idle styling.
+   ------------------------------------------------------------------------- */
 
+function SmartViewItem({ icon, label, active = false, disabled = false, onClick }) {
   if (active) {
     return (
       <li className="relative">
@@ -178,7 +279,7 @@ function SidebarItem({ icon, label, active = false, disabled = false, onClick })
         <button
           type="button"
           onClick={onClick}
-          className={`${baseClasses} text-primary-fixed-dim bg-primary/10 border-r-2 border-primary-fixed-dim shadow-[0_0_8px_rgba(0,220,230,0.4)]`}
+          className="w-full text-left flex items-center gap-3 px-4 py-2.5 font-label-lg text-label-lg rounded text-primary-fixed-dim bg-primary/10 border-r-2 border-primary-fixed-dim shadow-[0_0_8px_rgba(0,220,230,0.4)]"
         >
           <Icon name={icon} />
           {label}
@@ -186,20 +287,58 @@ function SidebarItem({ icon, label, active = false, disabled = false, onClick })
       </li>
     );
   }
-
   return (
     <li>
       <button
         type="button"
         onClick={onClick}
         disabled={disabled}
-        className={`${baseClasses} text-on-surface-variant opacity-70 ${
-          disabled ? 'cursor-not-allowed' : 'hover:bg-surface-bright hover:text-primary-fixed'
+        className={`w-full text-left flex items-center gap-3 px-4 py-2.5 font-label-lg text-label-lg rounded text-on-surface-variant opacity-70 transition-colors ${
+          disabled ? 'cursor-not-allowed' : 'hover:bg-surface-bright hover:text-primary-fixed hover:opacity-100'
         }`}
       >
         <Icon name={icon} />
         {label}
       </button>
     </li>
+  );
+}
+
+function FolderRow({ folder, collapsed, onToggle, onContextMenu }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      onContextMenu={onContextMenu}
+      className="w-full text-left flex items-center gap-2 px-2 py-2 rounded font-body-md text-body-md font-semibold text-on-surface hover:bg-surface-bright transition-colors group"
+    >
+      <Icon
+        name={collapsed ? 'chevron_right' : 'expand_more'}
+        className="text-sm text-on-surface-variant"
+      />
+      <Icon
+        name={collapsed ? 'folder' : 'folder_open'}
+        className="text-primary-fixed-dim"
+      />
+      <span className="flex-1 truncate">{folder.name}</span>
+    </button>
+  );
+}
+
+function FileRow({ file, active, onSelect, onContextMenu }) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      onContextMenu={onContextMenu}
+      className={`w-full text-left flex items-center gap-2 px-3 py-2 rounded font-body-md text-body-md transition-colors ${
+        active
+          ? 'bg-primary-fixed-dim/15 text-primary-fixed-dim border-l-2 border-primary-fixed-dim shadow-[0_0_6px_rgba(0,220,230,0.3)]'
+          : 'text-on-surface-variant hover:bg-surface-bright hover:text-on-surface'
+      }`}
+    >
+      <Icon name="article" className="text-sm" />
+      <span className="flex-1 truncate">{file.name}</span>
+    </button>
   );
 }
