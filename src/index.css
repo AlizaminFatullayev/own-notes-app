@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Global reset and base typography.
+   The page background sits a touch darker than the surface so the glass
+   panels read as distinct layers.
+   ------------------------------------------------------------------------- */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: #050505;
+  font-family: 'Hanken Grotesk', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------------------
+   Custom utility classes used across the app.
+   They are defined here (and not as Tailwind plugins) so that anyone
+   reading a component can quickly Cmd+F the class name and find them.
+   ------------------------------------------------------------------------- */
+@layer components {
+  .cyber-glass {
+    background: rgba(18, 18, 18, 0.7);
+    backdrop-filter: blur(12px);
+    border: 1px solid #1a1a1a;
+  }
+
+  .cyber-glow-active {
+    border-color: #00dce6;
+    box-shadow: 0 0 8px rgba(0, 243, 255, 0.4);
+    background: linear-gradient(135deg, rgba(0, 220, 230, 0.1) 0%, rgba(18, 18, 18, 0.7) 30%);
+  }
+
+  .locked-glow {
+    border-color: #2ae500;
+  }
+
+  .scan-line {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #00dce6;
+    box-shadow: 0 0 8px rgba(0, 243, 255, 0.8);
+  }
+}
+
+/* Material Symbols utility class wrapper so we don't repeat the long font
+   name on every icon. */
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
