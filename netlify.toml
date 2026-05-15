@@ -1,0 +1,12 @@
+# Netlify build configuration.
+# Vite outputs the static site into dist/, and there are no API routes
+# so we don't need any redirects beyond the SPA fallback.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
