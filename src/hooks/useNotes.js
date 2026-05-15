@@ -20,6 +20,7 @@ import {
  *   updateNote(id, patch)     -> merges patch into the matching note
  *   deleteNote(id)
  *   addFolder(name)
+ *   renameFolder(id, name)
  *   deleteFolder(id)          -> also unsets folderId on contained notes
  */
 export function useNotes() {
@@ -58,6 +59,12 @@ export function useNotes() {
     return folder.id;
   }, []);
 
+  const renameFolder = useCallback((id, name) => {
+    setFolders((prev) =>
+      prev.map((folder) => (folder.id === id ? { ...folder, name } : folder)),
+    );
+  }, []);
+
   const deleteFolder = useCallback((id) => {
     setFolders((prev) => prev.filter((folder) => folder.id !== id));
     setNotes((prev) =>
@@ -72,6 +79,7 @@ export function useNotes() {
     updateNote,
     deleteNote,
     addFolder,
+    renameFolder,
     deleteFolder,
   };
 }

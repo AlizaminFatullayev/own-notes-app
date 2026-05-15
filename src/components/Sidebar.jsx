@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Icon } from './Icon.jsx';
+import { ContextMenu } from './ContextMenu.jsx';
 
 /**
  * Left navigation. Renders the three main views (All / Current / Locked)
@@ -9,20 +11,40 @@ import { Icon } from './Icon.jsx';
  *   - "current": notes the user has touched recently (the default)
  *   - "locked": only notes flagged as locked
  *   - folderId: any string that matches a folder's id
+ *
+ * Right-clicking a folder opens a context menu with the usual actions:
+ * create a new note inside it, rename it, or delete it.
  */
 export function Sidebar({
   view,
   folders,
   onSelectView,
   onCreateFolder,
+  onRenameFolder,
   onDeleteFolder,
+  onCreateNoteInFolder,
 }) {
+  // { x, y, folder } when the folder context menu is open, otherwise null.
+  const [folderMenu, setFolderMenu] = useState(null);
+
   function handleCreateFolder() {
     const name = window.prompt('Folder name');
     if (name && name.trim()) onCreateFolder(name.trim());
   }
 
-  function handleDeleteFolder(folder) {
+  function openFolderMenu(event, folder) {
+    event.preventDefault();
+    setFolderMenu({ x: event.clientX, y: event.clientY, folder });
+  }
+
+  function renameFolder(folder) {
+    const next = window.prompt('Rename folder', folder.name);
+    if (next && next.trim() && next.trim() !== folder.name) {
+      onRenameFolder(folder.id, next.trim());
+    }
+  }
+
+  function deleteFolder(folder) {
     const confirmed = window.confirm(
       `Delete folder "${folder.name}"? Notes inside will move to All Notes.`,
     );
@@ -37,10 +59,10 @@ export function Sidebar({
         </div>
         <div>
           <h1 className="font-display text-headline-md text-primary-fixed-dim tracking-tighter">
-            TERMINAL_V1
+            cyber
           </h1>
           <p className="font-label-sm text-label-sm text-on-surface-variant opacity-70">
-            Encrypted Session
+
           </p>
         </div>
       </div>
@@ -86,30 +108,26 @@ export function Sidebar({
             </div>
             <ul className="pl-6 space-y-1 mt-2">
               {folders.map((folder) => (
-                <li key={folder.id} className="flex items-center group">
+                <li key={folder.id}>
                   <button
                     type="button"
                     onClick={() => onSelectView(folder.id)}
-                    className={`flex-1 text-left flex items-center gap-2 py-2 px-2 rounded font-label-sm text-label-sm transition-colors ${
+                    onContextMenu={(event) => openFolderMenu(event, folder)}
+                    className={`w-full text-left flex items-center gap-2 py-2 px-2 rounded font-label-sm text-label-sm transition-colors ${
                       view === folder.id
-                        ? 'text-primary-fixed-dim'
+                        ? 'text-primary-fixed-dim bg-primary/10'
                         : 'text-on-surface-variant opacity-70 hover:text-primary-fixed'
                     }`}
                   >
                     <Icon name="folder" className="text-xs" />
                     {folder.name}
                   </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete folder ${folder.name}`}
-                    onClick={() => handleDeleteFolder(folder)}
-                    className="opacity-0 group-hover:opacity-100 text-on-surface-variant hover:text-error px-2 transition-opacity"
-                  >
-                    <Icon name="close" className="text-xs" />
-                  </button>
                 </li>
               ))}
             </ul>
+            <p className="px-4 mt-3 font-label-sm text-label-sm text-on-surface-variant opacity-40">
+              Tip: right-click a folder for options.
+            </p>
           </div>
         )}
       </div>
@@ -120,6 +138,31 @@ export function Sidebar({
           <SidebarItem icon="verified_user" label="Security" disabled />
         </ul>
       </div>
+
+      {folderMenu && (
+        <ContextMenu
+          position={{ x: folderMenu.x, y: folderMenu.y }}
+          onClose={() => setFolderMenu(null)}
+          items={[
+            {
+              label: 'New note in folder',
+              icon: 'add',
+              onClick: () => onCreateNoteInFolder(folderMenu.folder.id),
+            },
+            {
+              label: 'Rename folder',
+              icon: 'edit',
+              onClick: () => renameFolder(folderMenu.folder),
+            },
+            {
+              label: 'Delete folder',
+              icon: 'delete',
+              danger: true,
+              onClick: () => deleteFolder(folderMenu.folder),
+            },
+          ]}
+        />
+      )}
     </nav>
   );
 }

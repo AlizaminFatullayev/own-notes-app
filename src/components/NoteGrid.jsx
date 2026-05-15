@@ -4,7 +4,7 @@ import { NoteCard } from './NoteCard.jsx';
  * Grid of NoteCard components. Stays purely presentational — receives the
  * list of notes from the parent and bubbles `onOpen` back up.
  */
-export function NoteGrid({ notes, activeNoteId, onOpenNote }) {
+export function NoteGrid({ notes, activeNoteId, onOpenNote, onNoteContextMenu }) {
   if (notes.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant opacity-60">
@@ -22,6 +22,7 @@ export function NoteGrid({ notes, activeNoteId, onOpenNote }) {
           note={note}
           active={note.id === activeNoteId}
           onOpen={onOpenNote}
+          onContextMenu={onNoteContextMenu}
         />
       ))}
     </div>

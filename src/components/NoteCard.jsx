@@ -11,7 +11,7 @@ import { Icon } from './Icon.jsx';
  * The variant is decided by the parent so cards stay dumb and
  * predictable — they don't read any shared state directly.
  */
-export function NoteCard({ note, active = false, onOpen }) {
+export function NoteCard({ note, active = false, onOpen, onContextMenu }) {
   const variantClasses = note.locked
     ? 'locked-glow cursor-pointer'
     : active
@@ -22,6 +22,10 @@ export function NoteCard({ note, active = false, onOpen }) {
     <button
       type="button"
       onClick={() => onOpen(note)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (onContextMenu) onContextMenu(event, note);
+      }}
       className={`cyber-glass ${variantClasses} rounded-lg p-6 relative flex flex-col h-64 text-left transition-colors group`}
     >
       <div className="flex justify-between items-start mb-4 w-full">
